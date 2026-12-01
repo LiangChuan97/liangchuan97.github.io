@@ -130,6 +130,8 @@ button.x{border-color:var(--line);color:var(--mute);padding:5px 9px}button.x:hov
 const CARDS=['HSBC','Citibank','UOB','DBS'];
 const DEFC=['HSBC','Citibank','UOB','DBS'];
 const CUT={HSBC:5,Citibank:5,DBS:12};
+const stmtRaw=(n,c)=>+(c&&String(c.stmt??'').trim()!==''?c.stmt:CUT[n])||0;
+const shiftOf=(n,c,day)=>{const st=stmtRaw(n,c);return(day>(st||31)?1:0)+((st&&c&&+c.day&&+c.day<=st)?1:0)};
 const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const fd=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
@@ -158,7 +160,7 @@ const SEC={
  owedMe:{cols:[{k:'n',ph:'Name'},{k:'a',t:'math',ph:'Amount',w:90},{k:'c',ph:'Comment'}],def:()=>({n:'',a:'',c:''}),amt:'a'},
  iOwe:{cols:[{k:'n',ph:'Name'},{k:'a',t:'math',ph:'Amount',w:90},{k:'c',ph:'Comment'}],def:()=>({n:'',a:'',c:''}),amt:'a'},
  loans:{cols:[{k:'n',ph:'Loan'},{k:'rem',t:'number',ph:'Remaining',w:100},{k:'a',t:'number',ph:'Monthly',w:90},{t:'calc'},{k:'paid',t:'months'},{k:'c',ph:'Comment'}],def:()=>({n:'',rem:'',a:'',paid:[],c:''}),amt:'rem'},
- fixed:{cols:[{k:'d',ph:'Description'},{k:'a',t:'number',ph:'Amount',w:90},{k:'dt',t:'date'},cardBankSel,{k:'rep',t:'checkbox'},{k:'c',ph:'Comment'}],def:()=>({d:'',a:'',dt:S.updated,card:'HSBC',rep:false,c:''}),amt:'a'}
+ fixed:{cols:[{k:'d',ph:'Description'},{k:'a',t:'math',ph:'Amount (− for credit)',w:90},{k:'dt',t:'date'},cardBankSel,{k:'rep',t:'checkbox'},{k:'c',ph:'Comment'}],def:()=>({d:'',a:'',dt:S.updated,card:'HSBC',rep:false,c:''}),amt:'a'}
 };
 const HEAD={banks:['Bank','Balance'],log:['Name','Description','Amount','Comment'],income:['Description','Amount','Date','Repeats<br>monthly','Comment'],owedMe:['Name','Amount','Comment'],iOwe:['Name','Amount','Comment'],loans:['Loan','Remaining amount','Monthly','After payments','Paid months','Comment'],fixed:['Description','Amount','Bill date','Card / Bank','Repeats monthly','Comment']};
 const mkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
@@ -201,7 +203,7 @@ const bi=(n,c,k,lab)=>{const raw=c[k]??'',v=xv(raw),plain=/^[0-9]*\.?[0-9]*$/.te
 function cardTotals(n){
  const c=S.cards[n],ud=pd(S.updated).getDate(),ui=pd(S.updated),ux=ui.getFullYear()*12+ui.getMonth();
  const ln=0,F=S.fixed.filter(f=>f.card===n&&f.dt);
- const sh=f=>fday(f)>(+c.stmt||31)?1:0;
+ const sh=f=>shiftOf(n,c,fday(f));
  const ix=f=>{const d=pd(f.dt);return d.getFullYear()*12+d.getMonth()};
  const L=f=>ix(f)+sh(f);
  const ac=Array.from({length:horizon()},(_,o)=>o).map(o=>sum(F.filter(f=>f.rep?(o===0?(!sh(f)&&ix(f)<=ux&&fday(f)>ud):L(f)<=ux+o):(L(f)===ux+o&&(o>0||pd(f.dt)>ui))),'a')+ln);
@@ -211,7 +213,7 @@ const mon=off=>{const u=pd(S.updated);return new Date(u.getFullYear(),u.getMonth
 const cls=n=>n<0?'neg':'';
 const ymi=d=>d.getFullYear()*12+d.getMonth();
 const tlYrs=()=>[...new Set((String(S.tlYearTxt||'').match(/\b\d{4}\b/g)||[]).map(Number))].sort();
-function horizon(){const ux=ymi(pd(S.updated));let m=3;const up=(dt,sh)=>{if(!dt)return;const i=ymi(pd(dt))-ux+1+sh;if(i>m)m=i};S.fixed.forEach(f=>{const c=S.cards[f.card];up(f.dt,c&&f.dt&&pd(f.dt).getDate()>(+c.stmt||31)?1:0)});tlYrs().forEach(y=>{const i=y*12+11-ux+1;if(i>m)m=i});const uu=pd(S.updated);(S.tlMon||[]).forEach(k=>{const mo=+k-1,i=(uu.getFullYear()+(mo<uu.getMonth()?1:0))*12+mo-ux+1;if(i>m)m=i});return Math.min(m,72)}
+function horizon(){const ux=ymi(pd(S.updated));let m=3;const up=(dt,sh)=>{if(!dt)return;const i=ymi(pd(dt))-ux+1+sh;if(i>m)m=i};S.fixed.forEach(f=>{const c=S.cards[f.card];up(f.dt,c&&f.dt?shiftOf(f.card,c,pd(f.dt).getDate()):0)});tlYrs().forEach(y=>{const i=y*12+11-ux+1;if(i>m)m=i});const uu=pd(S.updated);(S.tlMon||[]).forEach(k=>{const mo=+k-1,i=(uu.getFullYear()+(mo<uu.getMonth()?1:0))*12+mo-ux+1;if(i>m)m=i});return Math.min(m,72)}
 function occ(d0,rep,u){if(!rep)return d0>=u?[d0]:[];const out=[],end=new Date(u.getFullYear(),u.getMonth()+horizon(),0);for(let k=0;k<60;k++){const y=d0.getFullYear(),m=d0.getMonth()+k,dim=new Date(y,m+1,0).getDate(),d=new Date(y,m,Math.min(d0.getDate(),dim));if(d>end)break;if(d>=u)out.push(d)}return out}
 function showView(v){document.querySelector('main').hidden=v==='log';document.getElementById('view-log').hidden=v!=='log';window.scrollTo(0,0)}
 const isLC=n=>String(n||'').trim().toLowerCase()==='lc';
@@ -277,7 +279,7 @@ function logViews(){const gs=logGroups();logSubs();const tot=gs.filter(x=>!x.lc)
  {const tb=document.querySelector('#t-owedMe tbody');if(tb){const have=tb.querySelectorAll('tr.lg'),sig=JSON.stringify([gs.map(x=>[x.k,x.n,x.t]),S.logc]);if(!(have.length===gs.length&&tb.dataset.sig===sig)){have.forEach(r=>r.remove());tb.dataset.sig=sig;const empty=tb.querySelector('td.mute[colspan]');if(empty)empty.closest('tr').hidden=gs.length>0;
   gs.forEach(x=>{const tr=document.createElement('tr');tr.className='lg';tr.innerHTML=`<td><input value="${esc(x.k===''?'':x.n)}" placeholder="Name" aria-label="Name" onchange="lgRename('${esc(x.k).replace(/'/g,"\\'")}',this.value)"></td><td><input inputmode="decimal" autocomplete="off" value="${x.t.toFixed(2)}" aria-label="Amount" onchange="lgAmount('${esc(x.k).replace(/'/g,"\\'")}',this.value)"></td><td><input value="${esc((S.logc||{})[x.k]||'')}" placeholder="${x.lc?'Not in balance':'Expense log'}" aria-label="Comment" onchange="lgComment('${esc(x.k).replace(/'/g,"\\'")}',this.value)"></td><td><button class="x" type="button" onclick="lgDel('${esc(x.k).replace(/'/g,"\\'")}',this)" aria-label="Remove ${esc(x.n)} and all their expense log entries">×</button></td>`;tb.appendChild(tr)})}}}
  const gv=gs.filter(x=>!lgActive()||S.logFilter.includes(x.k));document.getElementById('logbyname').innerHTML=gv.length?`<h2 style="margin:0 0 6px">Total (all dates)${lgActive()?' – filtered':''}</h2><table class="ls"><thead><tr><th>Name</th><th class="n">Entries</th><th class="n">Total owed</th></tr></thead><tbody>${gv.map(x=>`<tr><td>${esc(x.n)}${tg(x)}</td><td class="n">${x.c}</td><td class="n ${x.lc?'mute':'pos'}"><b>${money(x.t)}</b></td></tr>`).join('')}</tbody></table>`:''}
-function mathNotes(){['banks','income','owedMe','iOwe','log'].forEach(k=>S[k].forEach((r,i)=>{const e=document.getElementById('eq-'+k+'-'+i);if(!e)return;const raw=String(r.a??'').trim(),pl=/^[0-9]*\.?[0-9]*$/.test(raw.replace(/[$,\s]/g,'')),v=xv(raw);e.className='ev '+(isNaN(v)?'neg':'mute');e.textContent=raw===''||pl?'':(isNaN(v)?'Check formula':'= '+money(v))}))}
+function mathNotes(){['banks','fixed','income','owedMe','iOwe','log'].forEach(k=>S[k].forEach((r,i)=>{const e=document.getElementById('eq-'+k+'-'+i);if(!e)return;const raw=String(r.a??'').trim(),pl=/^[0-9]*\.?[0-9]*$/.test(raw.replace(/[$,\s]/g,'')),v=xv(raw);e.className='ev '+(isNaN(v)?'neg':'mute');e.textContent=raw===''||pl?'':(isNaN(v)?'Check formula':'= '+money(v))}))}
 function calc(){mathNotes();logViews();
  const lg=sum(S.log.filter(r=>!isLC(r.n)),'a'),me=sum(S.owedMe.filter(r=>!isLC(r.n)),'a')+lg,io=sum(S.iOwe,'a'),bank=sum(S.banks,'a');
  const adj=bank+(S.useMe?me:0)-(S.useI?io:0);
@@ -291,7 +293,7 @@ function calc(){mathNotes();logViews();
  let rows='';
  const ev=[];const u=pd(S.updated);
  CARDS.forEach(n=>{const c=S.cards[n],t=cardTotals(n);
-  rows+=`<tr><td><b>${esc(n)}</b></td><td><input type="number" min="1" max="31" style="width:64px" placeholder="—" value="${esc(c.stmt)}" data-f="${n}.stmt" oninput="upCard('${n}','stmt',this.value)" aria-label="${n} statement day"></td><td><input type="number" style="width:64px" value="${esc(c.day)}" data-f="${n}.day" oninput="upCard('${n}','day',this.value)" aria-label="${n} payment day"></td>
+  rows+=`<tr><td><b>${esc(n)}</b></td><td><input type="number" min="1" max="31" style="width:64px" placeholder="${CUT[n]||'—'}" value="${esc(c.stmt)}" data-f="${n}.stmt" oninput="upCard('${n}','stmt',this.value)" aria-label="${n} statement day"></td><td><input type="number" style="width:64px" value="${esc(c.day)}" data-f="${n}.day" oninput="upCard('${n}','day',this.value)" aria-label="${n} payment day"></td>
   <td>${bi(n,c,'cur','current')}</td><td>${bi(n,c,'next','next')}</td><td>${bi(n,c,'next2','third month')}</td>
   <td class="n mute">${t.ac.slice(0,3).map(money).join(' / ')}</td>${t.tot.slice(0,3).map(x=>`<td class="n"><b>${money(x)}</b></td>`).join('')}
   <td><input placeholder="Comment" value="${esc(c.c)}" data-f="${n}.c" oninput="upCard('${n}','c',this.value)" aria-label="${n} comment"></td><td><button class="x" type="button" onclick="ccDel('${n}',this)" aria-label="Remove ${esc(n)} card">×</button></td></tr>`;
@@ -301,14 +303,14 @@ function calc(){mathNotes();logViews();
  document.getElementById('cards').innerHTML=`<table><thead><tr><th>Card</th><th>Statement day</th><th>Pay day</th><th>${mon(0)} bill</th><th>${mon(1)} bill</th><th>${mon(2)} bill</th><th class="n">Auto-added (3 months)</th><th class="n">${mon(0)} total</th><th class="n">${mon(1)} total</th><th class="n">${mon(2)} total</th><th>Comment</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="7" class="n mute">All cards</td>${tc.map(x=>`<td class="n tot">${money(x)}</td>`).join('')}<td></td><td></td></tr></tfoot></table>`;
  if(fid){const e=document.querySelector('[data-f="'+fid+'"]');if(e){e.focus();try{e.setSelectionRange(ss,se)}catch(_){}}}
 // timeline
- S.fixed.filter(f=>f.card==='Bank'&&f.dt&&+f.a).forEach(f=>{const d0=pd(f.dt),nm=(f.d||'Fixed expense')+' (bank)';if(!f.rep){if(d0>=u)ev.push({d:d0,l:nm,a:-(+f.a),t:'out'});return}const end=new Date(u.getFullYear(),u.getMonth()+horizon(),0);for(let k=0;k<60;k++){const y=d0.getFullYear(),m=d0.getMonth()+k,dim=new Date(y,m+1,0).getDate(),d=new Date(y,m,Math.min(d0.getDate(),dim));if(d>end)break;if(d>=u)ev.push({d,l:nm,a:-(+f.a),t:'out'})}});
+ S.fixed.filter(f=>f.card==='Bank'&&f.dt&&xv(f.a)).forEach(f=>{const d0=pd(f.dt),nm=(f.d||'Fixed expense')+' (bank)';if(!f.rep){if(d0>=u)ev.push({d:d0,l:nm,a:-(xv(f.a)||0),t:'out'});return}const end=new Date(u.getFullYear(),u.getMonth()+horizon(),0);for(let k=0;k<60;k++){const y=d0.getFullYear(),m=d0.getMonth()+k,dim=new Date(y,m+1,0).getDate(),d=new Date(y,m,Math.min(d0.getDate(),dim));if(d>end)break;if(d>=u)ev.push({d,l:nm,a:-(xv(f.a)||0),t:'out'})}});
  S.income.forEach(i=>{const av=xv(i.a)||0;if(i.dt&&av)occ(pd(i.dt),i.rep,u).forEach(d=>ev.push({d,l:i.d||'Income',a:av,t:'in'}))});
  ev.sort((x,y)=>x.d-y.d||y.a-x.a);
  const mk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),ml=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-GB',{month:'short',year:'numeric'})};
  const months=[...new Set([...Array.from({length:horizon()},(_,o)=>mk(new Date(u.getFullYear(),u.getMonth()+o,1))),...ev.map(e=>mk(e.d))])].sort();const yrs=[...new Set(months.map(k=>k.slice(0,4)))],mns=['01','02','03','04','05','06','07','08','09','10','11','12'],ysel=tlYrs().map(String),msel=(S.tlMon||[]).filter(m=>mns.includes(m)),has=k=>(!ysel.length||ysel.includes(k.slice(0,4)))&&(!msel.length||msel.includes(k.slice(5)));
  const stRow=`<tr class="st"><td>${fdy(u)}</td><td>Starting balance</td><td class="n">—</td><td class="n">${money(adj)}</td></tr>`;
  let b=adj,tr=has(mk(u))?stRow:'',bf=has(mk(u));
- ev.forEach(e=>{const before=b;b+=e.a;if(!has(mk(e.d)))return;if(!bf){const[y,m]=mk(e.d).split('-').map(Number);tr+=`<tr class="st"><td>${fdy(new Date(y,m-1,1))}</td><td>Balance brought forward</td><td class="n">—</td><td class="n">${money(before)}</td></tr>`;bf=true}tr+=`<tr><td>${fdy(e.d)}</td><td><span class="tag ${e.t}">${e.t==='in'?'Income':'Payment'}</span>${esc(e.l)}</td><td class="n ${e.a<0?'neg':'pos'}">${e.a<0?'−':'+'}${money(Math.abs(e.a))}</td><td class="n ${cls(b)}"><b>${money(b)}</b></td></tr>`});
+ ev.forEach(e=>{const before=b;b+=e.a;if(!has(mk(e.d)))return;if(!bf){const[y,m]=mk(e.d).split('-').map(Number);tr+=`<tr class="st"><td>${fdy(new Date(y,m-1,1))}</td><td>Balance brought forward</td><td class="n">—</td><td class="n">${money(before)}</td></tr>`;bf=true}tr+=`<tr><td>${fdy(e.d)}</td><td><span class="tag ${e.t==='out'&&e.a>0?'in':e.t}">${e.t==='in'?'Income':e.a>0?'Credit':'Payment'}</span>${esc(e.l)}</td><td class="n ${e.a<0?'neg':'pos'}">${e.a<0?'−':'+'}${money(Math.abs(e.a))}</td><td class="n ${cls(b)}"><b>${money(b)}</b></td></tr>`});
  const dd=(id,title,all,opts,sel,lab)=>{const l=!sel.length?all:sel.length<=2?sel.map(lab).join(', '):sel.length+' selected';return`<span class="mute">${title}</span><div class="msel"><button type="button" data-tb="${id}" aria-haspopup="true" aria-expanded="${tlOpen===id}">${l} <span aria-hidden="true">▾</span></button><div class="mpan" data-tp="${id}"${tlOpen===id?'':' hidden'}><label><input type="checkbox" data-t="${id}" data-v="" ${!sel.length?'checked':''}> ${all}</label>${opts.map(v=>`<label><input type="checkbox" data-t="${id}" data-v="${v}" ${sel.includes(v)?'checked':''}> ${lab(v)}</label>`).join('')}</div></div>`};
  {const yi=document.getElementById('tlYear');if(yi&&document.activeElement!==yi)yi.value=S.tlYearTxt||''}
  const MN=m=>new Date(2000,+m-1,1).toLocaleDateString('en-GB',{month:'long'});
