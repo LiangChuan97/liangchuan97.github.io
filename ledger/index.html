@@ -172,7 +172,7 @@ function cell(key,i,c,r){
  if(c.t==='ta')return`<td><textarea class="ta" rows="1" placeholder="${c.ph||''}" aria-label="${c.ph||c.k}" oninput="up('${key}',${i},'${c.k}',this.value);grow(this)">${esc(r[c.k])}</textarea></td>`;
  if(c.t==='math')return`<td><input ${c.fit?'class="fit" ':''}type="text" inputmode="decimal" autocomplete="off" style="min-width:${c.w||90}px" placeholder="${c.ph||''}" value="${esc(r[c.k])}" ${h} aria-label="${c.ph||c.k}"><div class="ev" id="eq-${key}-${i}"></div></td>`;
  if(c.t==='calc')return`<td class="n"><b id="ll${i}">—</b></td>`;
- if(c.t==='months'){const u=pd(S.updated),have=r[c.k]||[],keys=[];for(let k=1;k<=24;k++){const d=new Date(u.getFullYear(),u.getMonth()+k,1);keys.push(mkey(d))}have.forEach(x=>{if(!keys.includes(x))keys.push(x)});keys.sort();
+ if(c.t==='months'){const u=pd(S.updated),have=r[c.k]||[],keys=[];for(let k=0;k<=24;k++){const d=new Date(u.getFullYear(),u.getMonth()+k,1);keys.push(mkey(d))}have.forEach(x=>{if(!keys.includes(x))keys.push(x)});keys.sort();
   return`<td><details class="dd"><summary>${mlab(have)}</summary><div class="ddl">${keys.map(x=>`<label class="chk"><input type="checkbox" ${have.includes(x)?'checked':''} onchange="tgM('${key}',${i},'${x}',this)"> ${mfull(x)}</label>`).join('')}</div></details></td>`}
  if(c.t==='checkbox')return`<td style="text-align:center"><input type="checkbox" style="width:auto" ${r[c.k]?'checked':''} onchange="up('${key}',${i},'${c.k}',this.checked)" aria-label="Repeats every month"></td>`;
  if(c.t==='select')return`<td><select ${h.replace('oninput','onchange')}>${(c.bank?[...CARDS,'Bank']:CARDS).map(x=>`<option${r[c.k]===x?' selected':''}>${x}</option>`).join('')}</select></td>`;
